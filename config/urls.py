@@ -29,11 +29,11 @@ def health_check(request):
 # API v1 URL patterns
 api_v1_patterns = [
     path('health/', health_check, name='health-check'),
-    # Apps will mount their endpoints here as features are developed:
-    # path('accounts/', include('apps.accounts.urls')),
+    path('accounts/', include('apps.accounts.urls')),
+    # Additional app endpoints will mount here as modules are developed:
     # path('courses/', include('apps.courses.urls')),
     # path('services/', include('apps.services.urls')),
-    # path('branches/', include('apps.branches.urls')),
+    path('branches/', include('apps.branches.urls')),
     # path('admissions/', include('apps.admissions.urls')),
     # path('enquiries/', include('apps.enquiries.urls')),
 ]

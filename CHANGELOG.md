@@ -1321,3 +1321,46 @@ This document is the **single source of truth** for all architectural, database,
 * **Scope:** Backend system check alongside frontend Leadership Insights section release
 * **Files Modified:** No backend files modified.
 * **Verification & Proof:** `.venv/bin/python manage.py check` passed with `System check identified no issues (0 silenced).`
+
+
+---
+
+### Entry #043 — Django Admin SimpleJWT HttpOnly Cookie Auth & `.env` Credentials
+* **Date & Time:** 2026-12-02 16:15 (IST)
+* **Scope:** Django `accounts` Authentication, `HttpOnly` SimpleJWT Cookies, Host/CORS Env Configuration
+* **Files Modified:**
+  - `backend-takhlees/apps/accounts/authentication.py`
+  - `backend-takhlees/apps/accounts/serializers.py`
+  - `backend-takhlees/apps/accounts/views.py`
+  - `backend-takhlees/apps/accounts/urls.py`
+  - `backend-takhlees/apps/accounts/tests.py`
+  - `backend-takhlees/config/urls.py`
+  - `backend-takhlees/.env.example`
+* **Problem Description:** `admin.takhleesbusiness.com/login` required real Django-backed `.env` credential verification, `HttpOnly` SimpleJWT cookie issuance, token refresh, session inspection, and logout endpoints without running auth logic in Next.js.
+* **Changes Applied:**
+  - Implemented `CookieOrHeaderJWTAuthentication` supporting both `takhlees_access_token` `HttpOnly` cookies and standard `Authorization: Bearer` headers.
+  - Added `AdminLoginView` (`/api/v1/accounts/login`), `AdminLogoutView` (`/api/v1/accounts/logout`), `AdminMeView` (`/api/v1/accounts/me`), and `AdminTokenRefreshView` (`/api/v1/accounts/refresh`) using SHA-256 + `hmac.compare_digest` constant-time checks against `ADMIN_LOGIN_EMAIL` and `ADMIN_LOGIN_PASSWORD` from `.env`, syncing an active staff superuser and issuing SimpleJWT cookies (`SameSite=Lax`, HTTPS `Secure` flag via `request.is_secure()`).
+  - Updated `DJANGO_ALLOWED_HOSTS`, `CORS_ALLOWED_ORIGINS`, and `CSRF_TRUSTED_ORIGINS` env templates for `admin.localhost:3000` and `admin.takhleesbusiness.com`.
+* **Verification & Proof:** `.venv/bin/python manage.py check` passed (`0 silenced`) and `.venv/bin/python manage.py test apps/accounts -v 2` passed (`Ran 3 tests in 0.010s OK`).
+
+
+---
+
+### Entry #044 — Branches CRUD API, Seed Command & Media Validation
+* **Date & Time:** 2026-12-03 14:44 (IST)
+* **Scope:** `apps.branches` Model, Serializers, Admin CRUD & Public API, Seed Command
+* **Files Modified:**
+  - `backend-takhlees/apps/branches/models.py`
+  - `backend-takhlees/apps/branches/serializers.py`
+  - `backend-takhlees/apps/branches/views.py`
+  - `backend-takhlees/apps/branches/urls.py`
+  - `backend-takhlees/apps/branches/admin.py`
+  - `backend-takhlees/apps/branches/tests.py`
+  - `backend-takhlees/apps/branches/management/commands/seed_branches.py`
+  - `backend-takhlees/apps/branches/migrations/0001_initial.py`
+  - `backend-takhlees/config/urls.py`
+* **Changes Applied:**
+  - Added `Branch` model matching canonical frontend branch schema (`name`, `slug`, `sequence_number`, `country`, `location_label`, `description`, `phone`, `email`, `address`, `working_hours`, `google_maps_url`, `image_file`, `image_path`, `services`, `is_featured`, `is_active`).
+  - Added `AdminBranchListCreateView` & `AdminBranchDetailView` (`/api/v1/branches/admin/`) using `CookieOrHeaderJWTAuthentication` + `IsAdminUser`, supporting search/filters and multipart image upload validation (`JPG/PNG/WebP`, `<= 5 MB`), plus public read endpoints `/api/v1/branches/` and `/api/v1/branches/<slug>/`.
+  - Created `seed_branches` command importing all 17 canonical Takhlees UAE branches.
+* **Verification & Proof:** `.venv/bin/python manage.py check` passed (`0` issues) and `.venv/bin/python manage.py test apps/branches -v 2` passed (`Ran 4 tests in 0.934s OK`).
