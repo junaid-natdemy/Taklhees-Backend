@@ -1364,3 +1364,224 @@ This document is the **single source of truth** for all architectural, database,
   - Added `AdminBranchListCreateView` & `AdminBranchDetailView` (`/api/v1/branches/admin/`) using `CookieOrHeaderJWTAuthentication` + `IsAdminUser`, supporting search/filters and multipart image upload validation (`JPG/PNG/WebP`, `<= 5 MB`), plus public read endpoints `/api/v1/branches/` and `/api/v1/branches/<slug>/`.
   - Created `seed_branches` command importing all 17 canonical Takhlees UAE branches.
 * **Verification & Proof:** `.venv/bin/python manage.py check` passed (`0` issues) and `.venv/bin/python manage.py test apps/branches -v 2` passed (`Ran 4 tests in 0.934s OK`).
+
+
+
+---
+
+### Entry #045 — 15m Access / 7d Refresh SimpleJWT Rotation & Auto-Refresh Window
+* **Date & Time:** 2026-12-03 17:45 (IST) (committed in `5f60961`)
+* **Scope:** `backend-takhlees/config/settings/base.py`, `backend-takhlees/apps/accounts/views.py`, `backend-takhlees/apps/accounts/tests.py`
+* **Problem Description:**
+  - Long-lived access tokens increased session exposure risk, while admin sessions still needed continuous 7-day continuity via `HttpOnly` refresh cookies.
+* **Changes Applied:**
+  - Configured SimpleJWT `ACCESS_TOKEN_LIFETIME` to 15 minutes and `REFRESH_TOKEN_LIFETIME` to 7 days with token rotation in `config/settings/base.py`.
+  - Updated `AdminLoginView` and `AdminTokenRefreshView` in `apps/accounts/views.py` to issue and rotate paired `takhlees_access_token` (`15m`) and `takhlees_refresh_token` (`7d`) `HttpOnly` cookies (`SameSite=Lax`, environment-aware `Secure` flag).
+* **Verification & Proof:**
+  - `.venv/bin/python manage.py check` (`0` issues) and `apps.accounts` test suite passed.
+
+
+---
+
+### Entry #046 — Branch Structured Working Hours Length & Serializer Validation
+* **Date & Time:** 2026-12-03 20:10 (IST) (committed in `5f60961`)
+* **Scope:** `backend-takhlees/apps/branches/serializers.py`
+* **Problem Description:**
+  - Formatted working-hours ranges from the structured day/time picker (`e.g. Saturday - Thursday | 8:30 AM – 8:30 PM`) needed explicit backend validation alongside tighter character caps and branch detail phone/email formatting.
+* **Changes Applied:**
+  - Updated `BranchWriteSerializer` and `BranchSerializer` in `apps/branches/serializers.py` to enforce clean field length bounds, validate uploaded media extensions/MIME types, and accept structured `working_hours` formatting without manual free-text errors.
+* **Verification & Proof:**
+  - `.venv/bin/python manage.py check` passed (`0` issues).
+
+
+---
+
+### Entry #047 — Automatic Numeric Branch `id` Slug Assignment
+* **Date & Time:** 2026-12-04 09:38 (IST) (committed in `5f60961`)
+* **Scope:** `backend-takhlees/apps/branches/models.py`, `backend-takhlees/apps/branches/views.py`, `backend-takhlees/apps/branches/tests.py`
+* **Problem Description:**
+  - Requiring admins to invent and maintain URL slugs inside the branch modal introduced manual typos and duplicate-slug friction.
+* **Changes Applied:**
+  - Updated `Branch` creation & view handling in `apps/branches/models.py` and `apps/branches/views.py` to automatically set each newly created branch's `slug` to its assigned numeric database `id` (e.g., `/ae/branches/32`), while preserving slug-based public detail lookups.
+* **Verification & Proof:**
+  - `.venv/bin/python manage.py check` passed (`0` issues); verified numeric `id`-as-`slug` routing on `/api/v1/branches/<slug>/`.
+
+
+---
+
+### Entry #048 — Add `Both (UAE & India)` Branch Region Choice & Cross-Country Filtering
+* **Date & Time:** 2026-12-04 09:47 (IST) (committed in `5f60961`)
+* **Scope:**
+  - `backend-takhlees/apps/branches/models.py`
+  - `backend-takhlees/apps/branches/migrations/0002_alter_branch_country.py`
+  - `backend-takhlees/apps/branches/views.py`
+* **Problem Description:**
+  - Branches only allowed `UAE` or `INDIA`, making it impossible to publish offices that serve customers across both countries simultaneously.
+* **Changes Applied:**
+  - Added `BOTH = 'BOTH', 'Both'` to `Branch.CountryChoices` in `apps/branches/models.py` and generated migration `0002_alter_branch_country.py`.
+  - Updated `PublicBranchListView` in `apps/branches/views.py` so queries filtered by `?country=UAE` or `?country=INDIA` also return `BOTH` branches (`Q(country=country) | Q(country='BOTH')`).
+* **Verification & Proof:**
+  - Applied `makemigrations` & `migrate`, verified `.venv/bin/python manage.py check` (`0` issues), and verified both `?country=UAE` and `?country=INDIA` API queries return `BOTH` entries.
+
+
+---
+
+### Entry #049 — Per-Frame Branch `image_framing` (`hero`, `info`, `card`) Persistence
+* **Date & Time:** 2026-12-04 10:06 (IST) (committed in `5f60961`)
+* **Scope:**
+  - `backend-takhlees/apps/branches/models.py`
+  - `backend-takhlees/apps/branches/serializers.py`
+  - `backend-takhlees/apps/branches/migrations/0003_branch_image_framing.py`
+* **Problem Description:**
+  - Storing only a single focal-point string forced the same framing crop onto the Hero Arch Window, Info Frame, and Directory Card containers, even though each frame has a different aspect ratio.
+* **Changes Applied:**
+  - Added `image_framing` `JSONField` on `Branch` in `apps/branches/models.py` and applied migration `0003_branch_image_framing.py`.
+  - Updated `BranchSerializer` and `BranchWriteSerializer` in `apps/branches/serializers.py` to validate and serialize independent `position` (`X% Y%`) and `scale` (`0.5`–`1.8`) framing settings per target frame (`hero`, `info`, `card`).
+* **Verification & Proof:**
+  - `manage.py check` passed (`0` issues); E2E verified independent `image_framing` (`hero`, `info`, `card`) persistence; in `apps.branches.tests` (4 tests), 3 passed and `test_admin_can_list_create_update_delete_branch` still expects legacy slug `'al-reem-island'` rather than auto-ID `'2'`.
+
+
+---
+
+### Entry #050 — 8-Page Dynamic Content CMS Backend (`apps.pages`)
+* **Date & Time:** 2026-12-04 15:12 (IST)
+* **Scope:**
+  - `backend-takhlees/apps/pages/models.py`
+  - `backend-takhlees/apps/pages/schemas.py`
+  - `backend-takhlees/apps/pages/serializers.py`
+  - `backend-takhlees/apps/pages/views.py`
+  - `backend-takhlees/apps/pages/urls.py`
+  - `backend-takhlees/apps/pages/admin.py`
+  - `backend-takhlees/apps/pages/management/commands/seed_page_contents.py`
+  - `backend-takhlees/apps/pages/migrations/0001_initial.py`
+  - `backend-takhlees/apps/pages/tests.py`
+  - `backend-takhlees/config/urls.py`
+* **Problem Description:**
+  - All copy and foreground editorial images across the 8 public `/ae/*` pages were hardcoded in frontend source files, giving non-technical admins no way to edit headings, descriptions, cards, or foreground photos safely without risking layout overflow or overwriting background art.
+* **Changes Applied:**
+  - Created `PageContent`, `PageSection`, and `PageSectionMedia` models (`migrations/0001_initial.py`) and mounted `/api/v1/pages/` in `config/urls.py`.
+  - Authored `schemas.py` defining fixed `max_length` text rules, repeaters, and strictly foreground-only `images` slots (zero background SVGs/textures) across all 8 pages (`home`, `about`, `services`, `branches`, `gallery`, `career`, `blog`, `contact`).
+  - Built admin endpoints (`/api/v1/pages/admin/`, `.../<slug>/`, `.../<slug>/sections/<key>/`, `.../reset/`) with strict `max_length` validation (`400 {"errors": ...}`), multipart image upload + zoom/focus crop metadata (`zoom`, `focusX`, `focusY`), plus public read endpoint `/api/v1/pages/public/<slug>/`.
+  - Added `seed_page_contents` (`--reset`) command and automated tests in `apps/pages/tests.py`.
+* **Verification & Proof:**
+  - `makemigrations pages`, `migrate`, `seed_page_contents`, `manage.py check` (`0` issues), and `manage.py test apps.pages.tests` passed.
+
+
+---
+
+### Entry #051 — Full 1:1 Live Sub-Element CMS Schemas & `services_header` CTA
+* **Date & Time:** 2026-12-04 15:54 (IST)
+* **Scope:** `backend-takhlees/apps/pages/schemas.py`
+* **Problem Description:**
+  - Initial page schemas covered primary section headlines and subtitles, but left secondary highlight badges, feature cards, FAQ items, consultation cards, newsletter pills, contact block copy, and About/Branch/Gallery/Contact sub-elements uneditable.
+  - The Home `services_header` section also needed its `Explore All Services` CTA (`cta_label`, `cta_href`) exposed and wired.
+* **Changes Applied:**
+  - Expanded `apps/pages/schemas.py` across all 12 Home sections (`hero`, `impact`, `editorial_showcase`, `services_header`, `how_it_works`, `consultation_partners`, `testimonials_header`, `leadership_insights`, `blog_showcase_header`, `faq`, `home_contact`, `business_briefing`) and inner `/ae/*` pages so every visible highlight pill, step, pillar card, CTA, FAQ item, and banner matches live production copy 1:1.
+  - Re-ran `seed_page_contents --reset` cleanly against PostgreSQL/SQLite.
+* **Verification & Proof:**
+  - `seed_page_contents --reset`, `manage.py check` (`0` issues), and `apps.pages.tests` passed.
+
+
+---
+
+### Entry #052 — Simplify Split `Headline Prefix*` / `Title Prefix*` Fields into Single Inputs
+* **Date & Time:** 2026-12-04 21:48 (IST)
+* **Scope:** `backend-takhlees/apps/pages/schemas.py`, `backend-takhlees/apps/pages/tests.py`
+* **Problem Description:**
+  - Split fields like `Headline Line 1`, `Headline Prefix`, and `Headline Accent` (`Your Trusted` + `Business Partner in` + `UAE.`) confused admins because they did not look like normal headline inputs.
+* **Changes Applied:**
+  - Merged `home.hero` split headline keys into a single `headline` field (`Your Trusted Business Partner in UAE.`) and `home.editorial_showcase` split title keys into a single `title` field (`Business Setup & Compliance in UAE`), updating tests in `apps/pages/tests.py` and re-seeding defaults.
+* **Verification & Proof:**
+  - `seed_page_contents --reset`, `manage.py check` (`0` issues), and `manage.py test apps.pages.tests` passed.
+
+
+---
+
+### Entry #053 — Dynamic Impact Metric Cards (`5–24`), Quick-Pick Buttons (`Max 6`), Single `Display Number` & Separate `Card Photos`
+* **Date & Time:** 2026-12-04 22:18 (IST)
+* **Scope:**
+  - `backend-takhlees/apps/pages/schemas.py`
+  - `backend-takhlees/apps/pages/serializers.py`
+  - `backend-takhlees/apps/pages/views.py`
+  - `backend-takhlees/apps/pages/tests.py`
+* **Problem Description:**
+  - Impact Metric Cards were locked to 5 fixed slots with no way to add cards, separate `value` + `suffix` fields felt redundant, and quick-pick filter buttons on the live Impact section needed dynamic linking capped at 6 buttons so responsive rows stay balanced.
+* **Changes Applied:**
+  - Upgraded `home.impact.metrics` to a dynamic repeater (`min_items=5`, `max_items=24`, `allow_add_remove=True`, `per_page=1`, `inline_image=True`, `separate_media_section=True`) with merged `Display Number` (`value`, e.g., `20+`, `100K+`) instead of a separate `suffix` field.
+  - Added dynamic `quick_buttons` repeater (`min_items=1`, `max_items=6`, `link_field='metric_key'`) referencing `metrics` items via `metric_key`.
+  - Updated `serializers.py` (`DEFAULT_INLINE_MEDIA_SRCS` & dynamic slot validation) and `views.py` so uploaded inline/card photo slots persist cleanly in `PageSectionMedia`.
+* **Verification & Proof:**
+  - `seed_page_contents --reset`, `manage.py check` (`0` issues), and `manage.py test apps.pages.tests` (`5 tests OK`) passed.
+
+
+---
+
+### Entry #054 — Complete CMS Schemas for About Us (`hero_photo`, Pillars, Dynamic Chapters), Gallery (2 Stages) & 3-Section Blog
+* **Date & Time:** 2026-12-05 09:38 (IST)
+* **Scope:** `backend-takhlees/apps/pages/schemas.py`, `backend-takhlees/apps/pages/serializers.py`
+* **Problem Description:**
+  - Audits revealed gaps across 3 inner pages: `about.hero` lacked an editable foreground arch photo, `about.what_sets_us_apart` had 4 uneditable pillars, `about.our_story` could not edit/add milestone chapters or swap chapter photos, `gallery.hero` lacked separate Stage 1 (`Inside the World of Takhlees`) vs Stage 2 (`Moments That Shape Our Story`) controls, and `blog` needed clean separation between `hero`, `featured_insights`, and `journal_archive` (where `search_placeholder` had been mixed into `hero`).
+* **Changes Applied:**
+  - Added `hero_photo` media slot to `about.hero`.
+  - Added fixed 4-item `pillars` repeater (`title_line_1`, `title_line_2`, `description`) to `about.what_sets_us_apart`.
+  - Added dynamic `chapters` repeater (`min_items=3`, `max_items=8`, `allow_add_remove=True`, `per_page=1`, `separate_media_section=True`, `aspect_ratio='4/3'`) and default `chapter_1..4` media paths in `serializers.py`.
+  - Split `gallery.hero` into Stage 1 (`initial_eyebrow`, `initial_headline`, `initial_subheadline`, `scroll_hint`) and Stage 2 (`eyebrow`, `title`, `subtitle`).
+  - Upgraded `blog` to 3 structured sections (`hero` with `scroll_prompt`, `featured_insights`, and `journal_archive` with masthead, `search_placeholder`, `empty_title`, `empty_subtitle`).
+* **Verification & Proof:**
+  - `seed_page_contents --reset` (`8 pages, 30 sections`), `manage.py check` (`0` issues), `manage.py test apps.pages.tests` (`Ran 5 tests in 0.708s — OK`), and HTTP `200` checks on `/api/v1/pages/public/about/`, `/gallery/`, and `/blog/` passed.
+
+
+
+---
+
+### Entry #055 — Success Stories / Client Testimonials Backend (`apps.testimonials`), Star Ratings, Optional Role, Circular Avatars & Public Throttled Review Submissions
+* **Date & Time:** 2026-12-05 10:16 (IST)
+* **Scope:**
+  - `backend-takhlees/apps/testimonials/models.py`
+  - `backend-takhlees/apps/testimonials/serializers.py`
+  - `backend-takhlees/apps/testimonials/views.py`
+  - `backend-takhlees/apps/testimonials/urls.py`
+  - `backend-takhlees/apps/testimonials/admin.py`
+  - `backend-takhlees/apps/testimonials/migrations/0001_initial.py`
+  - `backend-takhlees/apps/testimonials/management/commands/seed_testimonials.py`
+  - `backend-takhlees/apps/testimonials/tests.py`
+  - `backend-takhlees/config/urls.py`
+* **Problem Description:**
+  - Client reviews shown in *"Trusted by Businesses Across the UAE."* on `/ae` were hardcoded in frontend source files with no admin management, no star ratings, no way to separate admin-added vs visitor-submitted stories, and no public review submission pipeline.
+* **Changes Applied:**
+  - Built `Testimonial` model (`name`, optional `role`, `quote`, `rating` 1–5, 9 category `icon` choices, `avatar_file`/`avatar_path` + auto `initials`, `country`, `source` `'admin'|'user'`, `status` `'pending'|'approved'|'rejected'`, `display_order`, `is_active`).
+  - Mounted `/api/v1/testimonials/` (`GET` public approved list, `POST /submit/` IP-throttled public submission at `5/hour` with honeypot & `pending` quarantine, `GET/POST /admin/`, `GET/PATCH/DELETE /admin/<id>/`, `GET /admin/summary/`).
+  - Created `seed_testimonials` seeding all 9 canonical UAE stories cleanly in database.
+* **Verification & Proof:**
+  - `makemigrations testimonials`, `migrate`, `seed_testimonials` (`9` created), `manage.py check` (`0` issues), and `manage.py test apps.testimonials.tests apps.pages.tests apps.accounts.tests` (`Ran 12 tests in 0.879s — OK`) passed.
+
+
+
+---
+
+### Entry #056 — Increase Admin Testimonials Default Page Size for Smooth `9`-Card Show More UI
+* **Date & Time:** 2026-12-05 10:22 (IST)
+* **Scope:** `backend-takhlees/apps/testimonials/views.py`
+* **Problem Description:**
+  - DRF's default `PAGE_SIZE = 20` capped admin list responses before reaching larger Show More batches.
+* **Changes Applied:**
+  - Added `AdminTestimonialPagination` (`page_size = 100`, `page_size_query_param = 'page_size'`, `max_page_size = 200`) to `AdminTestimonialListCreateView`.
+* **Verification & Proof:**
+  - `manage.py check` (`0` issues) and `manage.py test apps.testimonials.tests` (`4 tests in 0.054s — OK`) passed.
+
+
+
+---
+
+### Entry #057 — Per-Column Review Placement, Strict Gap-Free Order Re-Sequencing & Loop Speed CMS Schema
+* **Date & Time:** 2026-12-05 10:31 (IST)
+* **Scope:**
+  - `backend-takhlees/apps/testimonials/models.py`, `serializers.py`, `views.py`, `tests.py`, `management/commands/seed_testimonials.py`, `migrations/0002_alter_testimonial_options_testimonial_column.py`
+  - `backend-takhlees/apps/pages/schemas.py`
+* **Problem Description:**
+  - Admins could not tell what the highest active `display_order` was before picking an order number, free-text inputs allowed skipped sequence numbers (`#8 → #10`), stories could not be explicitly placed into Column 1 / 2 / 3, and the 3-column marquee loop speed was fixed in code.
+* **Changes Applied:**
+  - Added `column` (`1`, `2`, `3`) on `Testimonial` (`0002_alter_testimonial_options_testimonial_column.py`), added `column_counts` to `/api/v1/testimonials/admin/summary/`, enforced `1..max_allowed` (`last_order + 1`) sequential order validation, and implemented atomic `resequence_column()` on create, edit, column move, and delete so column sequences stay `1, 2, 3...` with zero gaps.
+  - Added `marquee_speed` (`range`, default `'34'`) to `home.testimonials_header` in `apps/pages/schemas.py`.
+* **Verification & Proof:**
+  - `makemigrations`, `migrate`, `seed_testimonials`, `seed_page_contents`, `manage.py check` (`0` issues), and `manage.py test apps.testimonials.tests apps.pages.tests` (`Ran 9 tests in 1.146s — OK`) passed.
