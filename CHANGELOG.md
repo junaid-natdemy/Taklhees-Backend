@@ -1585,3 +1585,108 @@ This document is the **single source of truth** for all architectural, database,
   - Added `marquee_speed` (`range`, default `'34'`) to `home.testimonials_header` in `apps/pages/schemas.py`.
 * **Verification & Proof:**
   - `makemigrations`, `migrate`, `seed_testimonials`, `seed_page_contents`, `manage.py check` (`0` issues), and `manage.py test apps.testimonials.tests apps.pages.tests` (`Ran 9 tests in 1.146s — OK`) passed.
+
+
+
+---
+
+### Entry #058 — Expand `services.hero` Content CMS Schema (Heading, Highlighted Word, Dual CTAs, SEO & Media Slots)
+* **Date & Time:** 2026-12-05 12:15 (IST)
+* **Scope:** `backend-takhlees/apps/pages/schemas.py`
+* **Problem Description:**
+  - The seeded `services.hero` CMS schema only exposed `eyebrow`, `title`, and `subtitle` with zero image slots, leaving the new Services Hero highlighted word, dual CTA buttons, skyline/background images, and SEO tags uneditable from `/admin/content/services`.
+* **Changes Applied:**
+  - Extended `services.hero` in `PAGE_SCHEMAS` with `eyebrow` (optional, max 30), `title` (default `'Explore Our'`, max 44), `highlighted_word` (optional, default `'Services'`, max 28), `subtitle`, `primary_cta_label` / `primary_cta_href` (`'#service-categories'`), `secondary_cta_label` / `secondary_cta_href` (`'/ae/contact'`), `seo_title` (default `'Corporate Services & Licensing in UAE'`), and `seo_description`.
+  - Registered `skyline_visual` (`/images/services/services-hero-skyline-light.webp`) and `hero_bg_photo` (`/images/services/services-hero-bg-light.webp`) image slots supporting focal point and zoom crop controls.
+  - Updated live `services.hero` database record via `seed_page_contents`.
+* **Technical Rationale:**
+  - Reuses the centralized `apps.pages` schema validator and `PageSectionMedia` crop pipeline while preserving strict length caps compatible with existing CMS tests.
+* **Verification & Proof:**
+  - `manage.py check` (`0` issues), `manage.py test apps.pages.tests apps.testimonials.tests apps.accounts.tests` (`Ran 12 tests in 0.877s — OK`), and live `GET /api/v1/pages/public/services/` (`200 OK`) passed.
+
+
+
+---
+
+### Entry #059 — Simplify `services.hero` CMS Schema (Lock Skyline Design Assets & Remove Redundant SEO Inputs)
+* **Date & Time:** 2026-12-05 12:35 (IST)
+* **Scope:** `backend-takhlees/apps/pages/schemas.py`
+* **Problem Description:**
+  - Exposing `skyline_visual` / `hero_bg_photo` image slots and separate `seo_title` / `seo_description` inputs on `services.hero` added unnecessary clutter in `/admin/content/services`, since Takhlees's architectural skyline artwork is a locked design visual and frontend SEO now automatically consumes live page CMS copy.
+* **Changes Applied:**
+  - Removed `seo_title`, `seo_description`, `skyline_visual`, and `hero_bg_photo` from `services.hero` in `PAGE_SCHEMAS` (setting `'images': []` so Admin UI shows only editable copy & CTA destination fields).
+  - Re-synced PostgreSQL `services.hero` content keys and deleted orphaned `PageSectionMedia` slots on `services.hero`.
+* **Verification & Proof:**
+  - `manage.py check` (`0` issues), `manage.py test apps.pages.tests apps.testimonials.tests apps.accounts.tests` (`Ran 12 tests in 0.727s — OK`), and live `GET /api/v1/pages/public/services/` (`media: {}`, `8` clean fields) passed.
+
+
+
+---
+
+### Entry #060 — Sync 22 Canonical Branches, Verified HQ Contacts (`Office M03`, `+971 56 909 0021`), Legal Entity & Metrics
+* **Date & Time:** 2026-12-05 12:50 (IST)
+* **Scope:**
+  - `backend-takhlees/apps/branches/management/commands/seed_branches.py`
+  - `backend-takhlees/apps/pages/schemas.py`
+* **Problem Description:**
+  - `seed_branches.py` only contained 17 branch stubs with empty phones/emails/addresses, omitting 5 newly supplied locations (*Takhlees Business Consultancy Abu Dhabi*, *Al Dhafra Mall*, *Khaleefa Street*, *Fujairah*, and *Asharij (Al Ain)*), while CMS defaults carried placeholder contact values (`+971 2 000 0000`, `Mussafah Ind. Area M-10`, `20+ Branches`, and `Takhlees Transactions LLC`).
+* **Changes Applied:**
+  - Expanded `CANONICAL_BRANCHES` in `seed_branches.py` to all **22 canonical UAE locations** with verified phones, both `@takhleesbusiness.com` and `@thakhlees.com` branch mailboxes, full street addresses, district labels, and `--sync-contact` support; ran `manage.py seed_branches --sync-contact` (`5 created, 17 updated`).
+  - Updated `apps/pages/schemas.py` and synced live DB CMS sections (`home.impact`, `home.editorial_showcase`, `home.services_header`, `home.contact`, `contact.contact_details`, `about.who_we_are`) to use `Takhlees Transactions and Typing SPC - LLC`, `22+ Branches`, `Office M03, Abu Dhabi`, `+971 56 909 0021`, and `Info@takhleesbusiness.com`.
+* **Verification & Proof:**
+  - `manage.py seed_branches --sync-contact` (`5 created, 17 updated`), `manage.py check` (`0` issues), and `apps.pages.tests`, `apps.testimonials.tests`, `apps.accounts.tests` (`12/12 OK`; note pre-existing `BranchesAPITests.test_admin_can_list_create_update_delete_branch` fails on unmodified `Branch.save()` auto-slug `'2' != 'al-reem-island'`).
+
+
+
+---
+
+### Entry #061 — Implement Relational `ServiceCategory` & `ServiceItem` Models, Seeder (16 Categories / 65 Services) & APIs
+* **Date & Time:** 2026-12-05 13:02 (IST)
+* **Scope:**
+  - `backend-takhlees/apps/services/{models,serializers,views,urls,admin,tests}.py`, `migrations/0001_initial.py`, `management/commands/seed_services.py`
+  - `backend-takhlees/config/urls.py`, `apps/pages/schemas.py`
+* **Problem Description:**
+  - `backend-takhlees/apps/services/` contained only empty scaffold files (`__init__.py`, `apps.py`), lacking database models, category-to-service relationships, real service counts, public/admin endpoints, or seeded UAE service categories.
+* **Changes Applied:**
+  - Created normalized `ServiceCategory` (16 categories) and `ServiceItem` (`ForeignKey` -> `ServiceCategory`) models and applied migration `services.0001_initial`.
+  - Built DRF public list (`GET /api/v1/services/categories/`) & detail (`GET /api/v1/services/categories/<slug>/`) endpoints with SQL-annotated `published_services_count` (`Count('services', filter=Q(services__is_published=True))`) + admin CRUD endpoints (`CookieOrHeaderJWTAuthentication` + `IsAdminUser`, `@extend_schema`, structured `{"errors": ...}` validation), and mounted `apps.services.urls` under `/api/v1/services/`.
+  - Implemented idempotent `seed_services` management command populating all **16 exact client categories** and **65 real client service groups** with full deliverables; added `services.categories_header` CMS section to `apps/pages/schemas.py`.
+* **Verification & Proof:**
+  - `makemigrations services`, `migrate`, `seed_services` (`16` categories, `65` items), `seed_page_contents`, `manage.py check` (`0` issues), and `manage.py test apps.services.tests apps.pages.tests apps.testimonials.tests apps.accounts.tests` (`Ran 16 tests in 0.921s — OK`) passed.
+
+
+
+
+---
+
+### Entry #062 — Implement `apps.careers` `JobOpening` Model, Public/Admin APIs & Migrations
+* **Date & Time:** 2026-12-07 16:29 (IST)
+* **Scope:**
+  - `backend-takhlees/apps/careers/{models,serializers,views,urls,admin}.py`, `migrations/0001_initial.py`, `backend-takhlees/config/urls.py`
+* **Changes Applied:**
+  - Implemented `JobOpening` model (`title`, `slug`, `department`, `location`, `employment_type`, `summary`, `description`, `application_url`, `icon`, `is_new`, `is_featured`, `is_active`, `is_published`, `published_at`, `display_order`) and applied migration `careers.0001_initial`.
+  - Built DRF public list (`GET /api/v1/careers/jobs/` with `DjangoFilterBackend`, `SearchFilter`, `OrderingFilter`, pagination, and real `facets` metadata) & detail (`GET /api/v1/careers/jobs/<slug>/`) endpoints, plus admin CRUD endpoints (`CookieOrHeaderJWTAuthentication` + `IsAdminUser`, `@extend_schema`, structured `{"errors": ...}` validation), and mounted `apps.careers.urls` under `/api/v1/careers/`.
+* **Verification & Proof:**
+  - `makemigrations careers`, `migrate`, `python manage.py check` (`0` issues), and live `GET /api/v1/careers/jobs/` (`HTTP 200`) passed cleanly.
+
+---
+
+### Entry #063 — Add Idempotent `seed_careers` Command & Seed 8 UAE Job Openings
+* **Date & Time:** 2026-12-07 16:36 (IST)
+* **Scope:**
+  - `backend-takhlees/apps/careers/management/commands/seed_careers.py`
+* **Changes Applied:** Created an idempotent `seed_careers` management command populating 8 UAE career openings across Dubai, Abu Dhabi, and Al Ain (covering Business Consulting, Client Services, Government Relations, Marketing & Communications, Document Clearing, Compliance & Advisory, Branch Operations, and Legal & Attestation; Full-time and Contract).
+* **Verification & Proof:** `.venv/bin/python manage.py seed_careers` (`8 created, 0 updated`), live `GET /api/v1/careers/jobs/` (`count: 8`), and Playwright `/ae/career` live SSR verification (`6` cards on page 1, pagination active, zero overflow) passed cleanly.
+
+---
+
+### Entry #064 — Extend `JobOpening` Role Details & Implement `JobApplication` CV Upload API
+* **Date & Time:** 2026-12-07 16:50 (IST)
+* **Scope:**
+  - `backend-takhlees/apps/careers/{models,serializers,views,urls,admin}.py`, `migrations/0002_*.py`, `management/commands/seed_careers.py`
+* **Changes Applied:**
+  - Extended `JobOpening` with `responsibilities`, `qualifications`, `skills`, `experience_requirements`, `benefits`, and `additional_info` (`careers.0002`).
+  - Added `JobApplication` model with `reference_code` (`TKH-CAR-XXXXXX`), `cv_file` upload (`.pdf`, `.doc`, `.docx`, MIME & 10 MB size validation), duplicate recent-submission guard, `CareerApplicationThrottle` (`10/hour`), public `POST /api/v1/careers/applications/` endpoint, and admin endpoints + Django Admin registration.
+  - Updated `seed_careers` to populate realistic responsibilities, qualifications, skills, and experience requirements for all 8 seeded UAE roles.
+* **Verification & Proof:**
+  - `makemigrations careers`, `migrate`, `seed_careers`, `manage.py check` (`0` issues), and live E2E `POST /api/v1/careers/applications/` (`HTTP 201`) passed cleanly.
