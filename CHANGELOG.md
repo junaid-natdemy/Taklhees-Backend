@@ -1690,3 +1690,207 @@ This document is the **single source of truth** for all architectural, database,
   - Updated `seed_careers` to populate realistic responsibilities, qualifications, skills, and experience requirements for all 8 seeded UAE roles.
 * **Verification & Proof:**
   - `makemigrations careers`, `migrate`, `seed_careers`, `manage.py check` (`0` issues), and live E2E `POST /api/v1/careers/applications/` (`HTTP 201`) passed cleanly.
+
+---
+
+### Gallery App (`apps/gallery`) — Database Models, Admin & Public APIs, Seed Command
+* **Date & Time:** 2026-12-08 16:45 (IST)
+* **Scope:**
+  - `backend-takhlees/apps/gallery/models.py`
+  - `backend-takhlees/apps/gallery/serializers.py`
+  - `backend-takhlees/apps/gallery/views.py`
+  - `backend-takhlees/apps/gallery/urls.py`
+  - `backend-takhlees/apps/gallery/admin.py`
+  - `backend-takhlees/apps/gallery/migrations/0001_initial.py`
+  - `backend-takhlees/apps/gallery/management/commands/seed_gallery.py`
+  - `backend-takhlees/config/urls.py`
+* **Changes Applied:**
+  - Created `GalleryCategory` and `GalleryItem` models with validated image upload (`JPG/JPEG/PNG/WEBP/AVIF`, max 10MB), `object_position`, `is_featured`, `is_published`, public `GET /api/v1/gallery/`, admin CRUD endpoints under `/api/v1/gallery/admin/`, and idempotent `seed_gallery` command.
+* **Verification & Proof:**
+  - `python manage.py makemigrations gallery`, `migrate`, `seed_gallery` (`4` categories, `30` items), and `python manage.py check` (`0` issues) passed.
+
+---
+
+### Gallery App (`apps/gallery/urls.py`) — Support Both Slash and No-Slash Admin Routes
+* **Date & Time:** 2026-12-08 16:58 (IST)
+* **Scope:** `backend-takhlees/apps/gallery/urls.py`
+* **Changes Applied:**
+  - Added no-trailing-slash URL patterns (`admin/categories`, `admin/categories/<int:pk>`, `admin/items`, `admin/items/<int:pk>`) alongside trailing-slash routes so Next.js proxy requests never hit a `301` redirect.
+* **Verification & Proof:**
+  - `GET /api/v1/gallery/admin/items` returned `401` directly without `301`.
+
+---
+
+### Gallery App (`apps/gallery/urls.py`) — Add Clean `/admin/photos` & `/admin/category-list` Routes
+* **Date & Time:** 2026-12-08 17:04 (IST)
+* **Scope:** `backend-takhlees/apps/gallery/urls.py`
+* **Changes Applied:**
+  - Added `admin/photos` and `admin/category-list` no-slash routes so browser clients bypass previously cached `301` redirects on `admin/items` and `admin/categories`.
+* **Verification & Proof:**
+  - `GET /api/v1/gallery/admin/photos` returned `401` directly.
+
+---
+
+### Gallery App (`apps/gallery`) — Enforce Exact 8 Hero Featured Photos & Atomic Swap Endpoint
+* **Date & Time:** 2026-12-08 17:16 (IST)
+* **Scope:**
+  - `backend-takhlees/apps/gallery/serializers.py`
+  - `backend-takhlees/apps/gallery/views.py`
+  - `backend-takhlees/apps/gallery/urls.py`
+* **Changes Applied:**
+  - Enforced `min=8` and `max=8` published `is_featured` items in `GalleryItemSerializer.validate()` and `AdminGalleryItemDetailView.destroy()`.
+  - Added atomic `POST /api/v1/gallery/admin/photos/swap-featured` (`AdminGallerySwapFeaturedView`) to swap one featured photo for another while keeping the DB count strictly at `8`.
+* **Verification & Proof:**
+  - `python manage.py check` passed with `0` issues.
+
+---
+
+### Gallery App (`apps/gallery/views.py`) — Keep Published Photos Visible in `All Moments` When Category Tab Is Hidden
+* **Date & Time:** 2026-12-08 17:20 (IST)
+* **Scope:** `backend-takhlees/apps/gallery/views.py`
+* **Problem Description:**
+  - Hiding a category (`is_active=False`) also hid its published photos from `All Moments` because `items_qs` filtered on `category__is_active=True`.
+* **Changes Applied:**
+  - Changed `PublicGalleryListView.get` to filter `items_qs` only by `is_published=True`, so hiding a category hides only its filter tab while its published photos stay visible in `All Moments` and the Hero constellation.
+* **Verification & Proof:**
+  - `python manage.py check` passed with `0` issues.
+
+---
+
+### Gallery App (`apps/gallery/serializers.py`) — Enforce Character Limits & Max 6 Active Categories
+* **Date & Time:** 2026-12-08 17:24 (IST)
+* **Scope:** `backend-takhlees/apps/gallery/serializers.py`
+* **Changes Applied:**
+  - Enforced `28`-char max on category `title`, `140`-char max on category `description`, and a strict maximum of `6` active `GalleryCategory` tabs in `GalleryCategorySerializer`.
+* **Verification & Proof:**
+  - `python manage.py check` passed with `0` issues.
+
+---
+
+### Blog App (`apps/blog`) — Full Structured Article Models, API, Migrations & Seed Command
+* **Date & Time:** 2026-12-08 17:38 (IST)
+* **Scope:**
+  - `backend-takhlees/apps/blog/models.py`
+  - `backend-takhlees/apps/blog/serializers.py`
+  - `backend-takhlees/apps/blog/views.py`
+  - `backend-takhlees/apps/blog/urls.py`
+  - `backend-takhlees/apps/blog/admin.py`
+  - `backend-takhlees/apps/blog/migrations/0001_initial.py`
+  - `backend-takhlees/apps/blog/management/commands/seed_blog.py`
+  - `backend-takhlees/apps/blog/management/commands/seed_blog_data.json`
+  - `backend-takhlees/config/urls.py`
+* **Changes Applied:**
+  - Created `BlogCategory` and `BlogPost` models supporting author schema, executive overview (`introduction`, `quick_facts`, `key_takeaway`), structured `sections` and rich `blocks` (`heading`, `paragraph`, `list`, `steps`, `table`, `notice`, `quote`, `inline-cta`), `conclusion`, and validated cover image upload (`JPG/JPEG/PNG/WEBP/AVIF`, max 10MB).
+  - Added public endpoints (`GET /api/v1/blog/articles/`, `GET /api/v1/blog/articles/<slug>/`), admin CRUD endpoints (`/api/v1/blog/admin/category-list`, `/api/v1/blog/admin/posts`), and seeded all `7` categories and `8` full structured articles idempotently via `seed_blog`.
+* **Verification & Proof:**
+  - `python manage.py check` (`0` issues), `migrate`, `seed_blog` (`7` categories, `8` articles), `GET /api/v1/blog/articles/` (`200`), and `GET /api/v1/blog/admin/posts` (`401`) passed.
+
+---
+
+### Blog App (`apps/blog`) — Enforce Always-3 Featured Insights & Atomic Swap Endpoint
+* **Date & Time:** 2026-12-08 17:45 (IST)
+* **Scope:**
+  - `backend-takhlees/apps/blog/serializers.py`
+  - `backend-takhlees/apps/blog/views.py`
+  - `backend-takhlees/apps/blog/urls.py`
+  - `backend-takhlees/apps/blog/management/commands/seed_blog.py`
+* **Changes Applied:**
+  - Exposed `isFeatured` in `PublicBlogArticleSerializer`.
+  - Enforced a strict `min = 3`, `max = 3` published `is_featured` constraint in `AdminBlogPostSerializer.validate()` and blocked deleting a featured post when it would drop published featured count below `3` in `AdminBlogPostDetailView.destroy()`.
+  - Added `AdminBlogSwapFeaturedView` (`POST /api/v1/blog/admin/posts/swap-featured`) to atomically swap one of the 3 featured articles for another published article in a single transaction.
+  - Updated `seed_blog` so the first `3` seeded articles are marked `is_featured = True` (`3/3` by default).
+* **Verification & Proof:**
+  - `python manage.py seed_blog` (`Seeded 7 blog categories and 8 articles`) and `python manage.py check` (`0` issues) passed cleanly.
+
+---
+
+### Blog App (`apps/blog`) — Inline Article Image Upload Endpoint
+* **Date & Time:** 2026-12-08 17:55 (IST)
+* **Scope:**
+  - `backend-takhlees/apps/blog/views.py`
+  - `backend-takhlees/apps/blog/urls.py`
+* **Changes Applied:**
+  - Added `AdminBlogInlineImageUploadView` mounted at `POST /api/v1/blog/admin/upload-image` with admin JWT authentication, extension/MIME (`JPG/PNG/WEBP/AVIF`) and size (`<= 10MB`) validation, saving files under `media/blog/inline/` and returning the absolute image URL.
+* **Verification & Proof:**
+  - `python manage.py check` passed with `0` issues.
+
+---
+
+### Blog App (`apps/blog`) — Scheduled Article Publishing (`scheduled_for` & Auto-Publish)
+* **Date & Time:** 2026-12-08 21:08 (IST)
+* **Scope:**
+  - `backend-takhlees/apps/blog/models.py`
+  - `backend-takhlees/apps/blog/migrations/0002_blogpost_scheduled_for.py`
+  - `backend-takhlees/apps/blog/serializers.py`
+  - `backend-takhlees/apps/blog/views.py`
+  - `backend-takhlees/apps/blog/management/commands/publish_scheduled_blogs.py`
+* **Changes Applied:**
+  - Added `BlogPost.scheduled_for` (`DateTimeField`, nullable/indexed) and `publish_due_scheduled_posts()` to atomically promote due scheduled posts (`scheduled_for <= now`) to published (`is_published=True`, `published_at` updated, `scheduled_for=None`).
+  - Added future-timestamp and featured-post guards in `AdminBlogPostSerializer.validate()`, hooked `publish_due_scheduled_posts()` into public/admin blog querysets, and added `python manage.py publish_scheduled_blogs`.
+* **Verification & Proof:**
+  - `makemigrations`, `migrate` (`0002_blogpost_scheduled_for`), `manage.py check` (`0` issues), and Django shell test (`SCHEDULER_TEST_PASSED`) all passed.
+
+---
+
+### Blog App (`apps/blog`) — SEO-Only Unlisted Articles (`show_in_listing`)
+* **Date & Time:** 2026-12-08 22:15 (IST)
+* **Scope:**
+  - `backend-takhlees/apps/blog/models.py`
+  - `backend-takhlees/apps/blog/migrations/0003_blogpost_show_in_listing.py`
+  - `backend-takhlees/apps/blog/serializers.py`
+  - `backend-takhlees/apps/blog/views.py`
+* **Changes Applied:**
+  - Added `BlogPost.show_in_listing` (`BooleanField`, default `True`, indexed) and applied `0003_blogpost_show_in_listing`.
+  - Filtered `PublicBlogArticleListView` and `_annotated_categories_queryset()` to `show_in_listing=True` by default while supporting `?include_unlisted=1` for `sitemap.xml` generation, keeping `PublicBlogArticleDetailView` accessible by direct slug, and preventing unlisted posts from being marked `is_featured`.
+* **Verification & Proof:**
+  - `makemigrations`, `migrate`, `manage.py check` (`0` issues), and `APIClient` verification (`SEO_ONLY_API_TEST_PASSED`) all passed.
+
+---
+
+### Enquiries App (`apps/enquiries`) — Contact Enquiries & Service Proposals Models, APIs & File Attachments
+* **Date & Time:** 2026-12-08 22:45 (IST)
+* **Scope:**
+  - `backend-takhlees/apps/enquiries/{models.py,serializers.py,views.py,urls.py,admin.py,migrations/0001_initial.py}`
+  - `backend-takhlees/config/urls.py`
+* **Changes Applied:**
+  - Created separate `ContactEnquiry` (`TKH-CON-XXXX`) and `ServiceProposal` (`TKH-PRP-XXXX`) + `ProposalAttachment` models with CRM `status`, `priority`, and `admin_notes`.
+  - Mounted `/api/v1/enquiries/contact/submit/`, `/api/v1/enquiries/proposals/submit/` (supporting up to 5 validated PDF/JPG/PNG attachments up to 10MB each), and admin CRM endpoints (`/api/v1/enquiries/admin/contacts`, `/api/v1/enquiries/admin/proposals`).
+* **Verification & Proof:**
+  - `makemigrations`, `migrate` (`enquiries.0001_initial`), `manage.py check` (`0` issues), and Django `APIClient` integration test (`ENQUIRIES_ALL_TESTS_PASSED`) all passed.
+
+---
+
+### Enquiries App (`apps/enquiries`) — Branch-Tagged Contact Enquiries & Business Briefing Newsletter Subscribers
+* **Date & Time:** 2026-12-08 23:00 (IST)
+* **Scope:**
+  - `backend-takhlees/apps/enquiries/{models.py,serializers.py,views.py,urls.py,admin.py,migrations/0002_newslettersubscriber_contactenquiry_branch_name_and_more.py,management/commands/seed_enquiries.py}`
+* **Changes Applied:**
+  - Added `branch_name` and `branch_slug` to `ContactEnquiry` with `branch_slug` filtering on `AdminContactListView`.
+  - Added `NewsletterSubscriber` model, public `POST /api/v1/enquiries/newsletter/subscribe/` (with duplicate & re-subscribe handling), and admin CRM endpoints (`/api/v1/enquiries/admin/newsletter`).
+* **Verification & Proof:**
+  - `makemigrations`, `migrate` (`0002`), `manage.py check` (`0` issues), `seed_enquiries`, and `BRANCH_AND_NEWSLETTER_TESTS_PASSED` all passed.
+
+---
+
+### Pages App (`apps/pages`) — Home Hero 3D DriftWall CMS (`HeroDriftCard`, APIs & Seed)
+* **Date & Time:** 2026-12-08 23:35 (IST)
+* **Scope:**
+  - `backend-takhlees/apps/pages/{models.py,serializers.py,views.py,urls.py,migrations/0002_herodriftcard.py,management/commands/seed_driftwall.py}`
+* **Changes Applied:**
+  - Added `HeroDriftCard` model (12 cards across 3 columns with `title` max 32, `category_caption` max 28, `tone`, `image` upload, and `target_href`), public `/api/v1/pages/driftwall/` list endpoint, admin `/api/v1/pages/admin/driftwall` list & `PATCH` endpoints, and `seed_driftwall` seeding all 12 default cards.
+* **Verification & Proof:**
+  - `makemigrations`, `migrate` (`pages.0002_herodriftcard`), `seed_driftwall` (`12 created`), `manage.py check` (`0` issues), and `DRIFTWALL_ALL_TESTS_PASSED` all passed.
+
+---
+
+### Storage & S3 Configuration (`config/settings/{base,production}.py`, `apps/careers`, `apps/enquiries`) — Public vs. Private S3 Storage Split
+* **Date & Time:** 2026-12-09 11:48 (IST)
+* **Scope:**
+  - `backend-takhlees/config/settings/{base.py,production.py}`
+  - `backend-takhlees/apps/careers/{models.py,migrations/0003_alter_jobapplication_cv_file.py}`
+  - `backend-takhlees/apps/enquiries/{models.py,migrations/0003_alter_proposalattachment_file.py}`
+* **Changes Applied:**
+  - Audited all `ImageField`, `FileField`, and `default_storage` usages across all Django apps (confirming zero local-disk `MEDIA_ROOT` bypasses).
+  - Configured Django 5.1 `STORAGES` with separate `'default'` (public non-expiring URLs `querystring_auth=False` for Blog, Gallery, Services, Branches, Hero DriftWall, Testimonials, Pages) and `'private'` (private ACL + time-limited signed URLs `querystring_auth=True, querystring_expire=3600` for `JobApplication.cv_file` and `ProposalAttachment.file`).
+* **Verification & Proof:**
+  - `makemigrations`, `migrate`, and `python manage.py check` passed with `0` issues.

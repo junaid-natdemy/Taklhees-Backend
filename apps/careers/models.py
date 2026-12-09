@@ -2,6 +2,7 @@
 
 import uuid
 
+from django.core.files.storage import storages
 from django.db import models
 from django.utils import timezone
 from django.utils.text import slugify
@@ -74,6 +75,10 @@ def generate_application_reference() -> str:
     return f'TKH-CAR-{uuid.uuid4().hex[:6].upper()}'
 
 
+def _private_media_storage():
+    return storages['private']
+
+
 class JobApplication(models.Model):
     """Candidate application submitted for a specific published JobOpening."""
 
@@ -104,7 +109,10 @@ class JobApplication(models.Model):
     notice_period = models.CharField(max_length=60, blank=True, default='')
     cover_letter = models.TextField(blank=True, default='', max_length=2500)
 
-    cv_file = models.FileField(upload_to='careers/applications/')
+    cv_file = models.FileField(
+        upload_to='careers/applications/',
+        storage=_private_media_storage,
+    )
     cv_original_name = models.CharField(max_length=255, blank=True, default='')
     cv_size_bytes = models.PositiveIntegerField(default=0)
 

@@ -26,17 +26,32 @@ SECURE_HSTS_PRELOAD = True
 
 # Cloud Object Storage (AWS S3 or compatible)
 if USE_S3_STORAGE:  # noqa: F405
+    _S3_BASE_OPTIONS = {
+        "access_key": env('AWS_ACCESS_KEY_ID'),  # noqa: F405
+        "secret_key": env('AWS_SECRET_ACCESS_KEY'),  # noqa: F405
+        "bucket_name": env('AWS_STORAGE_BUCKET_NAME'),  # noqa: F405
+        "region_name": env('AWS_S3_REGION_NAME', default='me-central-1'),  # noqa: F405
+        "file_overwrite": False,
+    }
+    _CUSTOM_DOMAIN = env('AWS_S3_CUSTOM_DOMAIN', default='')  # noqa: F405
     STORAGES = {
+        # Public CMS media (Blog, Gallery, Services, Branches, Hero, Pages): permanent non-expiring URLs for ISR
         "default": {
             "BACKEND": "storages.backends.s3boto3.S3Boto3Storage",
             "OPTIONS": {
-                "access_key": env('AWS_ACCESS_KEY_ID'),  # noqa: F405
-                "secret_key": env('AWS_SECRET_ACCESS_KEY'),  # noqa: F405
-                "bucket_name": env('AWS_STORAGE_BUCKET_NAME'),  # noqa: F405
-                "region_name": env('AWS_S3_REGION_NAME', default='me-central-1'),  # noqa: F405
+                **_S3_BASE_OPTIONS,
+                "querystring_auth": False,
+                **({"custom_domain": _CUSTOM_DOMAIN} if _CUSTOM_DOMAIN else {}),
+            },
+        },
+        # Sensitive client uploads (CVs & Service Proposal documents): private time-limited signed URLs
+        "private": {
+            "BACKEND": "storages.backends.s3boto3.S3Boto3Storage",
+            "OPTIONS": {
+                **_S3_BASE_OPTIONS,
                 "default_acl": 'private',
-                "file_overwrite": False,
                 "querystring_auth": True,
+                "querystring_expire": 3600,
             },
         },
         "staticfiles": {

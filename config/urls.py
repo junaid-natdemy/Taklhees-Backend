@@ -37,8 +37,11 @@ api_v1_patterns = [
     path('pages/', include('apps.pages.urls')),
     path('testimonials/', include('apps.testimonials.urls')),
     path('careers/', include('apps.careers.urls')),
+    path('gallery/', include('apps.gallery.urls')),
+    path('blog/', include('apps.blog.urls')),
     # path('admissions/', include('apps.admissions.urls')),
-    # path('enquiries/', include('apps.enquiries.urls')),
+    path('enquiries/', include('apps.enquiries.urls')),
+    path('trust/', include('apps.trust.urls')),
 ]
 
 urlpatterns = [

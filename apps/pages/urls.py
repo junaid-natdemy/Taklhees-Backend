@@ -2,16 +2,26 @@
 
 from django.urls import re_path
 from .views import (
+    AdminDriftWallDetailView,
+    AdminDriftWallListView,
     AdminPageDetailView,
     AdminPageListView,
     AdminSectionResetView,
     AdminSectionUpdateView,
+    PublicDriftWallListView,
     PublicPageDetailView,
 )
 
 app_name = 'pages'
 
 urlpatterns = [
+    re_path(r'^driftwall/?$', PublicDriftWallListView.as_view(), name='public-driftwall-list'),
+    re_path(r'^admin/driftwall/?$', AdminDriftWallListView.as_view(), name='admin-driftwall-list'),
+    re_path(
+        r'^admin/driftwall/(?P<pk>[0-9]+)/?$',
+        AdminDriftWallDetailView.as_view(),
+        name='admin-driftwall-detail',
+    ),
     re_path(r'^admin/?$', AdminPageListView.as_view(), name='admin-page-list'),
     re_path(
         r'^admin/(?P<page_slug>[-a-zA-Z0-9_]+)/sections/(?P<section_key>[-a-zA-Z0-9_]+)/reset/?$',

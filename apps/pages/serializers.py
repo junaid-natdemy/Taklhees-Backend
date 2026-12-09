@@ -8,7 +8,7 @@ from typing import Any
 from django.core.files.uploadedfile import UploadedFile
 from rest_framework import serializers
 
-from .models import PageContent, PageSection, PageSectionMedia
+from .models import HeroDriftCard, PageContent, PageSection, PageSectionMedia
 from .schemas import get_default_content
 
 ALLOWED_IMAGE_EXTENSIONS = {'jpg', 'jpeg', 'png', 'webp', 'avif'}
@@ -189,3 +189,102 @@ class PageSummarySerializer(serializers.ModelSerializer):
             'editable_image_count',
             'updated_at',
         ]
+
+
+class PublicHeroDriftCardSerializer(serializers.ModelSerializer):
+    """Public serializer outputting the exact DriftWallItem contract for UAEHero."""
+
+    image = serializers.SerializerMethodField()
+    category = serializers.CharField(source='category_caption', read_only=True)
+    href = serializers.CharField(source='target_href', read_only=True)
+    featured = serializers.SerializerMethodField()
+
+    class Meta:
+        model = HeroDriftCard
+        fields = [
+            'id',
+            'column_index',
+            'sequence_number',
+            'image',
+            'title',
+            'category',
+            'tone',
+            'href',
+            'featured',
+        ]
+
+    def get_image(self, obj: HeroDriftCard) -> str:
+        if obj.image:
+            request = self.context.get('request')
+            url = obj.image.url
+            return request.build_absolute_uri(url) if request else url
+        return obj.image_url or '/images/driftwall/corporate-towers.webp'
+
+    def get_featured(self, obj: HeroDriftCard) -> bool:
+        return obj.column_index == 2
+
+
+class AdminHeroDriftCardSerializer(serializers.ModelSerializer):
+    """Admin serializer for editing Hero DriftWall cards with image & route validation."""
+
+    image_preview = serializers.SerializerMethodField()
+
+    class Meta:
+        model = HeroDriftCard
+        fields = [
+            'id',
+            'column_index',
+            'sequence_number',
+            'title',
+            'category_caption',
+            'tone',
+            'image',
+            'image_url',
+            'image_preview',
+            'target_href',
+            'is_active',
+            'updated_at',
+        ]
+        read_only_fields = ['id', 'image_preview', 'updated_at']
+        extra_kwargs = {
+            'image': {'write_only': True, 'required': False, 'allow_null': True},
+        }
+
+    def get_image_preview(self, obj: HeroDriftCard) -> str:
+        if obj.image:
+            request = self.context.get('request')
+            url = obj.image.url
+            return request.build_absolute_uri(url) if request else url
+        return obj.image_url or ''
+
+    def validate_title(self, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            raise serializers.ValidationError('Card title is required.')
+        if len(cleaned) > 32:
+            raise serializers.ValidationError('Keep title under 32 characters.')
+        return cleaned
+
+    def validate_category_caption(self, value: str) -> str:
+        cleaned = value.strip()
+        if len(cleaned) > 28:
+            raise serializers.ValidationError(
+                'Keep badge caption under 28 characters.'
+            )
+        return cleaned
+
+    def validate_target_href(self, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned.startswith('/'):
+            raise serializers.ValidationError(
+                'Destination path must start with "/".'
+            )
+        return cleaned
+
+    def validate_image(self, value):
+        if not value:
+            return value
+        error = validate_uploaded_image(value)
+        if error:
+            raise serializers.ValidationError(error)
+        return value

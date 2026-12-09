@@ -68,3 +68,44 @@ class PageSectionMedia(models.Model):
 
     def __str__(self) -> str:
         return f'{self.section.page.slug}.{self.section.section_key}.{self.slot_key}'
+
+
+class HeroDriftCard(models.Model):
+    """Represents one of the 12 cards (4 per column) in the UAE Home Hero 3D DriftWall."""
+
+    COLUMN_CHOICES = [
+        (1, 'Column 1 — Left Compact'),
+        (2, 'Column 2 — Center Wide Showcase'),
+        (3, 'Column 3 — Right Compact'),
+    ]
+
+    TONE_CHOICES = [
+        ('emerald', 'Emerald'),
+        ('gold', 'Gold'),
+        ('crimson', 'Crimson'),
+    ]
+
+    column_index = models.PositiveSmallIntegerField(
+        choices=COLUMN_CHOICES, default=1, db_index=True
+    )
+    sequence_number = models.PositiveSmallIntegerField(default=1, db_index=True)
+    title = models.CharField(max_length=32)
+    category_caption = models.CharField(max_length=28)
+    tone = models.CharField(
+        max_length=16, choices=TONE_CHOICES, default='emerald'
+    )
+    image = models.ImageField(
+        upload_to='hero/driftwall/', blank=True, null=True
+    )
+    image_url = models.CharField(max_length=500, blank=True)
+    target_href = models.CharField(max_length=240, default='/ae/services')
+    is_active = models.BooleanField(default=True, db_index=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['column_index', 'sequence_number', 'id']
+        verbose_name = 'Hero DriftWall Card'
+        verbose_name_plural = 'Hero DriftWall Cards'
+
+    def __str__(self) -> str:
+        return f'Col {self.column_index} · #{self.sequence_number} {self.title}'

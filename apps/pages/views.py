@@ -8,14 +8,14 @@ from typing import Any
 from django.db import transaction
 from django.utils import timezone
 from drf_spectacular.utils import extend_schema
-from rest_framework import status
+from rest_framework import generics, status
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.permissions import AllowAny, IsAdminUser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts.authentication import CookieOrHeaderJWTAuthentication
-from .models import PageContent, PageSection, PageSectionMedia
+from .models import HeroDriftCard, PageContent, PageSection, PageSectionMedia
 from .schemas import (
     PAGE_SCHEMA_MAP,
     PAGE_SCHEMAS,
@@ -25,6 +25,8 @@ from .schemas import (
     validate_section_content,
 )
 from .serializers import (
+    AdminHeroDriftCardSerializer,
+    PublicHeroDriftCardSerializer,
     collect_dynamic_image_slots,
     serialize_admin_section,
     serialize_public_section,
@@ -325,3 +327,41 @@ class PublicPageDetailView(APIView):
             'updated_at': page_obj.updated_at.isoformat() if page_obj else None,
             'sections': sections_dict,
         })
+
+
+class PublicDriftWallListView(generics.ListAPIView):
+    """Public endpoint serving the 12 ordered Hero DriftWall cards for UAEHero."""
+
+    permission_classes = [AllowAny]
+    authentication_classes = []
+    serializer_class = PublicHeroDriftCardSerializer
+    pagination_class = None
+
+    def get_queryset(self):
+        return HeroDriftCard.objects.filter(is_active=True).order_by(
+            'column_index', 'sequence_number', 'id'
+        )
+
+
+class AdminDriftWallListView(generics.ListAPIView):
+    """Admin endpoint listing all 12 Hero DriftWall cards grouped by column."""
+
+    authentication_classes = [CookieOrHeaderJWTAuthentication]
+    permission_classes = [IsAdminUser]
+    serializer_class = AdminHeroDriftCardSerializer
+    pagination_class = None
+
+    def get_queryset(self):
+        return HeroDriftCard.objects.all().order_by(
+            'column_index', 'sequence_number', 'id'
+        )
+
+
+class AdminDriftWallDetailView(generics.RetrieveUpdateAPIView):
+    """Admin endpoint to update a Hero DriftWall card (image, title, caption, tone, target service)."""
+
+    authentication_classes = [CookieOrHeaderJWTAuthentication]
+    permission_classes = [IsAdminUser]
+    serializer_class = AdminHeroDriftCardSerializer
+    parser_classes = [MultiPartParser, FormParser, JSONParser]
+    queryset = HeroDriftCard.objects.all()
