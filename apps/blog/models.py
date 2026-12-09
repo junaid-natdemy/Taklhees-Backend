@@ -108,6 +108,7 @@ class BlogPost(models.Model):
     key_takeaways = models.JSONField(default=list, blank=True)
 
     is_featured = models.BooleanField(default=False, db_index=True)
+    show_on_home = models.BooleanField(default=False, db_index=True)
     is_published = models.BooleanField(default=True, db_index=True)
     show_in_listing = models.BooleanField(default=True, db_index=True)
 

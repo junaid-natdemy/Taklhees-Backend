@@ -8,6 +8,7 @@ from .views import (
     AdminBlogPostDetailView,
     AdminBlogPostListCreateView,
     AdminBlogSwapFeaturedView,
+    AdminBlogSwapHomeView,
     PublicBlogArticleDetailView,
     PublicBlogArticleListView,
 )
@@ -47,6 +48,11 @@ urlpatterns = [
         'admin/posts/swap-featured',
         AdminBlogSwapFeaturedView.as_view(),
         name='blog-admin-swap-featured',
+    ),
+    path(
+        'admin/posts/swap-home',
+        AdminBlogSwapHomeView.as_view(),
+        name='blog-admin-swap-home',
     ),
     path(
         'admin/posts/<int:pk>',

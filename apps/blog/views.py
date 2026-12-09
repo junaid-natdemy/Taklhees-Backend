@@ -51,7 +51,14 @@ class PublicBlogArticleListView(generics.ListAPIView):
         include_unlisted = self.request.query_params.get('include_unlisted')
         if include_unlisted not in ('1', 'true', 'True'):
             qs = qs.filter(show_in_listing=True)
+        home_only = self.request.query_params.get('home')
+        if home_only in ('1', 'true', 'True'):
+            home_qs = qs.filter(show_on_home=True)
+            if home_qs.exists():
+                qs = home_qs
         qs = qs.order_by('-is_featured', '-published_at', 'sequence_number', '-id')
+        if home_only in ('1', 'true', 'True'):
+            return qs[:9]
         category_slug = self.request.query_params.get('category')
         if category_slug:
             qs = qs.filter(category__slug=category_slug)
@@ -175,6 +182,42 @@ class AdminBlogSwapFeaturedView(APIView):
         return Response({'swapped': True, 'replace_id': old_post.id, 'with_id': new_post.id})
 
 
+class AdminBlogSwapHomeView(APIView):
+    """Atomically swap one Home Page Journal article with another (max 9)."""
+
+    authentication_classes = [CookieOrHeaderJWTAuthentication]
+    permission_classes = [IsAdminUser]
+
+    def post(self, request, *args, **kwargs):
+        replace_id = request.data.get('replace_id')
+        with_id = request.data.get('with_id')
+        if not replace_id or not with_id:
+            return Response(
+                {'detail': 'Both replace_id and with_id are required.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        with transaction.atomic():
+            old_post = BlogPost.objects.select_for_update().filter(pk=replace_id).first()
+            new_post = BlogPost.objects.select_for_update().filter(pk=with_id).first()
+            if not old_post or not new_post:
+                return Response(
+                    {'detail': 'Blog article not found.'},
+                    status=status.HTTP_404_NOT_FOUND,
+                )
+            old_post.show_on_home = False
+            old_post.save(update_fields=['show_on_home', 'updated_at'])
+
+            new_post.show_on_home = True
+            new_post.is_published = True
+            new_post.show_in_listing = True
+            new_post.save(
+                update_fields=['show_on_home', 'is_published', 'show_in_listing', 'updated_at']
+            )
+
+        return Response({'swapped': True, 'replace_id': old_post.id, 'with_id': new_post.id})
+
+
 class AdminBlogInlineImageUploadView(APIView):
     """Upload an inline content image for a blog article block and return its absolute URL."""
 
@@ -282,6 +325,42 @@ class AdminBlogSwapFeaturedView(APIView):
             new_post.is_featured = True
             new_post.is_published = True
             new_post.save(update_fields=['is_featured', 'is_published', 'updated_at'])
+
+        return Response({'swapped': True, 'replace_id': old_post.id, 'with_id': new_post.id})
+
+
+class AdminBlogSwapHomeView(APIView):
+    """Atomically swap one Home Page Journal article with another (max 9)."""
+
+    authentication_classes = [CookieOrHeaderJWTAuthentication]
+    permission_classes = [IsAdminUser]
+
+    def post(self, request, *args, **kwargs):
+        replace_id = request.data.get('replace_id')
+        with_id = request.data.get('with_id')
+        if not replace_id or not with_id:
+            return Response(
+                {'detail': 'Both replace_id and with_id are required.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        with transaction.atomic():
+            old_post = BlogPost.objects.select_for_update().filter(pk=replace_id).first()
+            new_post = BlogPost.objects.select_for_update().filter(pk=with_id).first()
+            if not old_post or not new_post:
+                return Response(
+                    {'detail': 'Blog article not found.'},
+                    status=status.HTTP_404_NOT_FOUND,
+                )
+            old_post.show_on_home = False
+            old_post.save(update_fields=['show_on_home', 'updated_at'])
+
+            new_post.show_on_home = True
+            new_post.is_published = True
+            new_post.show_in_listing = True
+            new_post.save(
+                update_fields=['show_on_home', 'is_published', 'show_in_listing', 'updated_at']
+            )
 
         return Response({'swapped': True, 'replace_id': old_post.id, 'with_id': new_post.id})
 

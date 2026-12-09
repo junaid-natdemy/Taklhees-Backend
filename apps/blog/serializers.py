@@ -82,6 +82,7 @@ class PublicBlogArticleSerializer(serializers.ModelSerializer):
     )
     keyTakeaways = serializers.JSONField(source='key_takeaways', read_only=True)
     isFeatured = serializers.BooleanField(source='is_featured', read_only=True)
+    showOnHome = serializers.BooleanField(source='show_on_home', read_only=True)
     showInListing = serializers.BooleanField(
         source='show_in_listing', read_only=True
     )
@@ -113,6 +114,7 @@ class PublicBlogArticleSerializer(serializers.ModelSerializer):
             'conclusionContent',
             'keyTakeaways',
             'isFeatured',
+            'showOnHome',
             'showInListing',
         ]
 
@@ -194,6 +196,7 @@ class AdminBlogPostSerializer(serializers.ModelSerializer):
             'conclusion_content',
             'key_takeaways',
             'is_featured',
+            'show_on_home',
             'is_published',
             'show_in_listing',
             'created_at',
@@ -261,6 +264,10 @@ class AdminBlogPostSerializer(serializers.ModelSerializer):
         next_featured = attrs.get(
             'is_featured',
             self.instance.is_featured if self.instance else False,
+        )
+        next_show_on_home = attrs.get(
+            'show_on_home',
+            self.instance.show_on_home if self.instance else False,
         )
         next_published = attrs.get(
             'is_published',
@@ -336,5 +343,62 @@ class AdminBlogPostSerializer(serializers.ModelSerializer):
                         ]
                     }
                 )
+
+        if next_show_on_home and not next_show_in_listing:
+            raise serializers.ValidationError(
+                {
+                    'show_on_home': [
+                        'SEO-only articles (hidden from /ae/blog) cannot be shown on the Home Page Journal.'
+                    ]
+                }
+            )
+        if next_show_on_home and next_scheduled_for is not None:
+            raise serializers.ValidationError(
+                {
+                    'show_on_home': [
+                        'Scheduled articles cannot be shown on the Home Page Journal until published.'
+                    ]
+                }
+            )
+
+        was_home_active = bool(
+            self.instance
+            and self.instance.show_on_home
+            and self.instance.is_published
+            and self.instance.show_in_listing
+        )
+        will_be_home_active = bool(
+            next_show_on_home and next_published and next_show_in_listing
+        )
+        if was_home_active != will_be_home_active:
+            other_home_count = (
+                BlogPost.objects.filter(
+                    show_on_home=True,
+                    is_published=True,
+                    show_in_listing=True,
+                )
+                .exclude(pk=self.instance.pk if self.instance else None)
+                .count()
+            )
+            if will_be_home_active and other_home_count >= 9:
+                raise serializers.ValidationError(
+                    {
+                        'show_on_home': [
+                            'Maximum 9 articles allowed on the Home Page Journal. Replace one of the existing Home articles.'
+                        ]
+                    }
+                )
+            if not will_be_home_active and other_home_count < 6:
+                total_eligible = BlogPost.objects.filter(
+                    is_published=True, show_in_listing=True
+                ).count()
+                if total_eligible >= 6:
+                    raise serializers.ValidationError(
+                        {
+                            'show_on_home': [
+                                'Minimum 6 articles must remain visible on the Home Page Journal.'
+                            ]
+                        }
+                    )
 
         return attrs

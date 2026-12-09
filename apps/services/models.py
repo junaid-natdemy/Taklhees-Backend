@@ -63,6 +63,7 @@ class ServiceItem(models.Model):
     eligibility_criteria = models.JSONField(default=list, blank=True)
     process_steps = models.JSONField(default=list, blank=True)
     image = models.ImageField(upload_to='services/images/', blank=True, null=True)
+    is_featured = models.BooleanField(default=False, db_index=True)
     is_published = models.BooleanField(default=True, db_index=True)
 
     created_at = models.DateTimeField(auto_now_add=True)

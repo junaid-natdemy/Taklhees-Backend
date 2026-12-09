@@ -6,6 +6,8 @@ from .views import (
     AdminServiceCategoryListCreateView,
     AdminServiceItemDetailView,
     AdminServiceItemListCreateView,
+    AdminServiceSwapFeaturedView,
+    PublicFeaturedServiceListView,
     PublicServiceCategoryDetailView,
     PublicServiceCategoryListView,
 )
@@ -13,6 +15,11 @@ from .views import (
 app_name = 'services'
 
 urlpatterns = [
+    re_path(
+        r'^featured/?$',
+        PublicFeaturedServiceListView.as_view(),
+        name='public-featured-list',
+    ),
     re_path(
         r'^categories/?$',
         PublicServiceCategoryListView.as_view(),
@@ -37,6 +44,11 @@ urlpatterns = [
         r'^admin/items/?$',
         AdminServiceItemListCreateView.as_view(),
         name='admin-item-list-create',
+    ),
+    re_path(
+        r'^admin/items/swap-featured/?$',
+        AdminServiceSwapFeaturedView.as_view(),
+        name='admin-item-swap-featured',
     ),
     re_path(
         r'^admin/items/(?P<pk>\d+)/?$',

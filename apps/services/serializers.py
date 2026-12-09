@@ -8,6 +8,9 @@ from .models import ServiceCategory, ServiceItem
 class ServiceItemSerializer(serializers.ModelSerializer):
     """Serializer for individual service groups under a category."""
 
+    category_slug = serializers.CharField(source='category.slug', read_only=True)
+    category_name = serializers.CharField(source='category.name', read_only=True)
+    category_icon = serializers.CharField(source='category.icon_name', read_only=True)
     deliverables = serializers.ListField(
         child=serializers.CharField(max_length=180),
         required=False,
@@ -44,11 +47,22 @@ class ServiceItemSerializer(serializers.ModelSerializer):
             'eligibility_criteria',
             'process_steps',
             'image',
+            'is_featured',
             'is_published',
+            'category_slug',
+            'category_name',
+            'category_icon',
             'created_at',
             'updated_at',
         ]
-        read_only_fields = ['id', 'created_at', 'updated_at']
+        read_only_fields = [
+            'id',
+            'category_slug',
+            'category_name',
+            'category_icon',
+            'created_at',
+            'updated_at',
+        ]
         extra_kwargs = {
             'slug': {'required': False, 'allow_blank': True},
             'image': {'required': False, 'allow_null': True},
@@ -99,6 +113,38 @@ class ServiceItemSerializer(serializers.ModelSerializer):
                 'description': str(item.get('description', '')).strip()[:320],
             })
         return cleaned
+
+    def validate(self, attrs):
+        next_featured = attrs.get(
+            'is_featured',
+            self.instance.is_featured if self.instance else False,
+        )
+        next_published = attrs.get(
+            'is_published',
+            self.instance.is_published if self.instance else True,
+        )
+        was_featured = bool(
+            self.instance
+            and self.instance.is_featured
+            and self.instance.is_published
+        )
+        will_be_featured = bool(next_featured and next_published)
+
+        if not was_featured and will_be_featured:
+            other_count = (
+                ServiceItem.objects.filter(is_featured=True, is_published=True)
+                .exclude(pk=self.instance.pk if self.instance else None)
+                .count()
+            )
+            if other_count >= 4:
+                raise serializers.ValidationError(
+                    {
+                        'is_featured': [
+                            'Maximum 4 services can be shown on the Home Page. Swap with an existing featured service.'
+                        ]
+                    }
+                )
+        return attrs
 
 
 class ServiceCategoryListSerializer(serializers.ModelSerializer):
